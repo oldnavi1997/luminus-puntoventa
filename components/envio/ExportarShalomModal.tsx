@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, FileSpreadsheet, Globe, Pencil, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileSpreadsheet, Globe, MinusCircle, Pencil, Trash2, Undo2, X } from "lucide-react";
 import { EnvioModal } from "./EnvioModal";
 import type { EnvioShalomVista } from "@/app/api/envios/shalom/route";
 
@@ -11,6 +11,10 @@ import type { EnvioShalomVista } from "@/app/api/envios/shalom/route";
  * Primero enseña qué va a salir: una fila con la agencia mal escrita o sin DNI
  * haría fallar la carga en la web de Shalom, así que no se exporta y se puede
  * corregir aquí mismo.
+ *
+ * Una fila también se puede quitar a mano: un paquete ya enviado, o uno que la
+ * web de Shalom rechazó y hay que volver a subir el archivo sin él. Quitarla
+ * solo la deja fuera del Excel; los datos de envío no se tocan.
  */
 export function ExportarShalomModal({ fechaInicial, onClose }: { fechaInicial: string; onClose: () => void }) {
   const [fecha, setFecha] = useState(fechaInicial);
@@ -22,6 +26,7 @@ export function ExportarShalomModal({ fechaInicial, onClose }: { fechaInicial: s
     error: string;
   } | null>(null);
   const [corrigiendo, setCorrigiendo] = useState<EnvioShalomVista | null>(null);
+  const [excluidos, setExcluidos] = useState<Set<string>>(() => new Set());
 
   const clave = `${fecha}#${version}`;
 
@@ -47,8 +52,23 @@ export function ExportarShalomModal({ fechaInicial, onClose }: { fechaInicial: s
   const filas = resultado?.clave === clave ? resultado.filas : null;
   const error = resultado?.clave === clave ? resultado.error : "";
 
-  const listas = filas?.filter((f) => f.problema === null).length ?? 0;
-  const conProblema = (filas?.length ?? 0) - listas;
+  const quitados = filas?.filter((f) => excluidos.has(f.documentId)).length ?? 0;
+  const listas = filas?.filter((f) => f.problema === null && !excluidos.has(f.documentId)).length ?? 0;
+  const conProblema = filas?.filter((f) => f.problema !== null && !excluidos.has(f.documentId)).length ?? 0;
+
+  function alternarExcluido(id: string) {
+    setExcluidos((prev) => {
+      const sig = new Set(prev);
+      if (sig.has(id)) sig.delete(id);
+      else sig.add(id);
+      return sig;
+    });
+  }
+
+  const urlDescarga = () => {
+    const ids = filas?.filter((f) => excluidos.has(f.documentId)).map((f) => f.documentId) ?? [];
+    return `/api/envios/shalom?fecha=${fecha}&descargar=1${ids.length ? `&excluir=${ids.join(",")}` : ""}`;
+  };
 
   return (
     <>
@@ -68,7 +88,11 @@ export function ExportarShalomModal({ fechaInicial, onClose }: { fechaInicial: s
                 <input
                   type="date"
                   value={fecha}
-                  onChange={(e) => e.target.value && setFecha(e.target.value)}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    setFecha(e.target.value);
+                    setExcluidos(new Set());
+                  }}
                   className="bg-surface-light border border-border rounded-lg px-3 py-2 text-[13px] text-ink focus:outline-none focus:border-accent"
                 />
               </div>
@@ -94,14 +118,21 @@ export function ExportarShalomModal({ fechaInicial, onClose }: { fechaInicial: s
                       <th className="text-left px-3 py-2 text-[10px] uppercase tracking-[0.06em] font-medium">Celular</th>
                       <th className="text-left px-3 py-2 text-[10px] uppercase tracking-[0.06em] font-medium">Agencia</th>
                       <th className="text-left px-3 py-2 text-[10px] uppercase tracking-[0.06em] font-medium">Mercadería</th>
-                      <th className="w-10" />
+                      <th className="w-16" />
                     </tr>
                   </thead>
                   <tbody>
-                    {filas.map((f) => (
-                      <tr key={f.documentId} className="border-b border-border last:border-0 align-top">
+                    {filas.map((f) => {
+                      const quitado = excluidos.has(f.documentId);
+                      return (
+                      <tr
+                        key={f.documentId}
+                        className={`border-b border-border last:border-0 align-top ${quitado ? "opacity-50" : ""}`}
+                      >
                         <td className="pl-3 py-2">
-                          {f.problema ? (
+                          {quitado ? (
+                            <MinusCircle size={14} className="text-ink-4" />
+                          ) : f.problema ? (
                             <AlertTriangle size={14} className="text-warning" />
                           ) : (
                             <CheckCircle2 size={14} className="text-success" />
@@ -110,26 +141,46 @@ export function ExportarShalomModal({ fechaInicial, onClose }: { fechaInicial: s
                         <td className="px-3 py-2 text-ink">
                           <div className="flex items-center gap-1.5">
                             {f.channel === "WEB" && <Globe size={11} className="text-accent shrink-0" />}
-                            {f.nombre || "—"}
+                            <span className={quitado ? "line-through" : ""}>{f.nombre || "—"}</span>
                           </div>
                           <p className="text-ink-4 font-mono text-[11px]">{f.fullNumber}</p>
-                          {f.problema && <p className="text-warning mt-0.5">{f.problema}</p>}
+                          {quitado ? (
+                            <p className="text-ink-4 mt-0.5">Quitado del Excel</p>
+                          ) : (
+                            f.problema && <p className="text-warning mt-0.5">{f.problema}</p>
+                          )}
                         </td>
                         <td className="px-3 py-2 font-mono text-ink-3">{f.documento ?? "—"}</td>
                         <td className="px-3 py-2 font-mono text-ink-3">{f.celular || "—"}</td>
                         <td className="px-3 py-2 text-ink-3">{f.destino || "—"}</td>
                         <td className="px-3 py-2 text-ink-3 whitespace-nowrap">{f.mercaderia}</td>
                         <td className="pr-2 py-2">
-                          <button
-                            onClick={() => setCorrigiendo(f)}
-                            title="Corregir datos de envío"
-                            className="p-1.5 rounded-lg text-ink-4 hover:text-accent hover:bg-surface-light transition-colors"
-                          >
-                            <Pencil size={13} />
-                          </button>
+                          <div className="flex items-center gap-0.5">
+                            {!quitado && (
+                              <button
+                                onClick={() => setCorrigiendo(f)}
+                                title="Corregir datos de envío"
+                                className="p-1.5 rounded-lg text-ink-4 hover:text-accent hover:bg-surface-light transition-colors"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => alternarExcluido(f.documentId)}
+                              title={quitado ? "Volver a incluir en el Excel" : "Quitar del Excel"}
+                              className={
+                                quitado
+                                  ? "p-1.5 rounded-lg text-ink-3 hover:text-accent hover:bg-surface-light transition-colors"
+                                  : "p-1.5 rounded-lg text-ink-4 hover:text-danger hover:bg-surface-light transition-colors"
+                              }
+                            >
+                              {quitado ? <Undo2 size={13} /> : <Trash2 size={13} />}
+                            </button>
+                          </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -138,14 +189,17 @@ export function ExportarShalomModal({ fechaInicial, onClose }: { fechaInicial: s
 
           <div className="flex items-center justify-between gap-3 px-5 py-4 border-t border-border">
             <p className="text-[12px] text-ink-4">
-              {conProblema > 0
-                ? `${conProblema} sin exportar hasta corregirlos`
+              {conProblema > 0 || quitados > 0
+                ? [
+                    conProblema > 0 && `${conProblema} sin exportar hasta corregirlos`,
+                    quitados > 0 && `${quitados} quitado${quitados === 1 ? "" : "s"} del Excel`,
+                  ].filter(Boolean).join(" · ")
                 : "Se descarga la plantilla oficial de Shalom, lista para subir."}
             </p>
             <button
               disabled={listas === 0}
               // Una navegación y no un fetch: el navegador guarda el adjunto solo.
-              onClick={() => { window.location.href = `/api/envios/shalom?fecha=${fecha}&descargar=1`; }}
+              onClick={() => { window.location.href = urlDescarga(); }}
               className="bg-accent hover:bg-accent-dark disabled:opacity-40 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white transition-colors flex items-center gap-2"
             >
               <FileSpreadsheet size={14} />
