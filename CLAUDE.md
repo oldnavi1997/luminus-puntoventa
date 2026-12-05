@@ -384,6 +384,8 @@ anuladas no entran. Sin `descargar=1` devuelve la vista previa.
   previa las marca y se corrigen ahí. El celular sale con 9 dígitos (sin el `+51` de la web).
 - ORIGEN es fijo (`ORIGEN_SHALOM`, la misma agencia que adamantio) y MERCADERIA se elige por
   venta (nulo = `PAQUETE XXS`).
+- DECLARACION JURADA (columna N, desde la plantilla de diciembre 2026) es fija para todos:
+  `DECLARACION_SHALOM` = `COSMÉTICOS / BISUTERÍA (USO PERSONAL)`, texto exacto de la columna K de `Hoja2`.
 - Si Shalom cambia la plantilla o sus agencias, se reemplaza `plantilla.xlsx` y se regenera
   `agencias.ts` desde la columna C de `Hoja2`. Es la misma copia que usa adamantio.
 

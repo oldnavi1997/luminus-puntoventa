@@ -1,14 +1,14 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
-import { ORIGEN_SHALOM, type Mercaderia } from "./catalogo";
+import { DECLARACION_SHALOM, ORIGEN_SHALOM, type Mercaderia } from "./catalogo";
 
 /**
  * Carga masiva de envíos en la web de Shalom.
  *
  * Se rellena SU plantilla (`plantilla.xlsx`), no se arma un Excel nuevo: trae
  * la lista de agencias en una hoja oculta, validaciones en ORIGEN, DESTINO y
- * MERCADERIA, y las fórmulas de medidas. Para no perder nada de eso se edita
+ * MERCADERIA y DECLARACION JURADA, y las fórmulas de medidas. Para no perder nada de eso se edita
  * el XML de la hoja 1 fila a fila y el resto del archivo viaja intacto.
  */
 
@@ -91,7 +91,8 @@ function fila(n: number, d: FilaShalom | null): string {
   const cols = ["I", "J", "K", "L"] as const;
   cols.forEach((c, i) => celdas.push(formula(c, n, medidas ? medidas[i] : null)));
   celdas.push(d ? `<c r="M${n}" s="1"><v>${d.cantidad}</v></c>` : `<c r="M${n}" s="1"/>`);
-  return `<row r="${n}" spans="1:14">${celdas.join("")}</row>`;
+  celdas.push(d ? texto(`N${n}`, DECLARACION_SHALOM) : `<c r="N${n}" s="1"/>`);
+  return `<row r="${n}" spans="1:15">${celdas.join("")}</row>`;
 }
 
 /** Devuelve el .xlsx listo para subir a la web de Shalom. */
