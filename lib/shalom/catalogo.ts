@@ -8,6 +8,13 @@ import { AGENCIAS_SHALOM } from "./agencias";
 /** La agencia donde Luminus deja los paquetes. Texto exacto de la lista de Shalom. */
 export const ORIGEN_SHALOM = "ASOC LAS FLORES -  AV 54";
 
+/**
+ * DECLARACION JURADA (columna N de la plantilla, desde diciembre 2026): qué
+ * contiene el paquete. Texto exacto de la lista de Shalom (`Hoja2`, columna K).
+ * Las joyas van como bisutería de uso personal.
+ */
+export const DECLARACION_SHALOM = "COSMÉTICOS / BISUTERÍA (USO PERSONAL)";
+
 export const MERCADERIAS = [
   "SOBRE",
   "PAQUETE XXS",
