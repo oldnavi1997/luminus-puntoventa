@@ -8,6 +8,8 @@ import { calcularIGV } from "@/lib/sunat";
 import { CustomerPanel } from "./CustomerPanel";
 import { LensSelector } from "./LensSelector";
 import { PaymentModal } from "./PaymentModal";
+import { EnvioCarrito } from "./EnvioCarrito";
+import { errorDeEnvio } from "@/lib/envio";
 import { getLensLabel } from "@/lib/lens-tree";
 import type { ProductForPOS, StockSource } from "@/types";
 
@@ -22,7 +24,7 @@ interface CartPanelProps {
 }
 
 export function CartPanel({ posSessionId, cashierId, selectedProduct, onProductHandled, isAdmin = false, stockSource = "TIENDA", onStockSourceChange }: CartPanelProps) {
-  const { items, customer, discount, removeItem, updateQuantity, updatePrice, setDiscount, total, subtotal, discountAmount } = useCartStore();
+  const { items, customer, discount, envio, setEnvio, removeItem, updateQuantity, updatePrice, setDiscount, total, subtotal, discountAmount } = useCartStore();
   const [lensProduct, setLensProduct] = useState<ProductForPOS | null>(null);
   const [showPayment, setShowPayment] = useState(false);
   const [discountInput, setDiscountInput] = useState("");
@@ -50,7 +52,15 @@ export function CartPanel({ posSessionId, cashierId, selectedProduct, onProductH
   const totalForIGV = total();
   const { baseImponible, igv } = calcularIGV(totalForIGV);
 
-  const canPay = items.length > 0;
+  // Los envíos son del admin: si la sesión no lo es, un borrador guardado en el
+  // carrito (persistido en el navegador) no cuenta.
+  const envioActivo = isAdmin ? envio : null;
+  const errorEnvio = envioActivo ? errorDeEnvio(envioActivo) : null;
+  const canPay = items.length > 0 && !errorEnvio;
+
+  useEffect(() => {
+    if (!isAdmin && envio) setEnvio(null);
+  }, [isAdmin, envio, setEnvio]);
 
   return (
     <>
@@ -103,15 +113,22 @@ export function CartPanel({ posSessionId, cashierId, selectedProduct, onProductH
               <p className="text-[11.5px] text-ink-4 mt-1">Toca un producto para comenzar</p>
             </div>
           ) : (
-            items.map((item) => (
-              <CartItemRow
-                key={item.cartKey}
-                item={item}
-                onRemove={() => removeItem(item.cartKey)}
-                onQtyChange={(q) => updateQuantity(item.cartKey, q)}
-                onPriceChange={(p) => updatePrice(item.cartKey, p)}
-              />
-            ))
+            <>
+              {items.map((item) => (
+                <CartItemRow
+                  key={item.cartKey}
+                  item={item}
+                  onRemove={() => removeItem(item.cartKey)}
+                  onQtyChange={(q) => updateQuantity(item.cartKey, q)}
+                  onPriceChange={(p) => updatePrice(item.cartKey, p)}
+                />
+              ))}
+              {isAdmin && (
+                <div className="rounded-lg border border-border px-3 py-2.5 mt-2">
+                  <EnvioCarrito />
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -148,6 +165,9 @@ export function CartPanel({ posSessionId, cashierId, selectedProduct, onProductH
 
             {/* Actions */}
             <div className="px-4 pb-4 space-y-2">
+              {errorEnvio && (
+                <p className="text-[12px] text-warning text-center">Envío: {errorEnvio}</p>
+              )}
               <button
                 onClick={() => setShowPayment(true)}
                 disabled={!canPay}

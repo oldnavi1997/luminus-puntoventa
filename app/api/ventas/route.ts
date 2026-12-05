@@ -12,6 +12,7 @@ import { DocumentType, DocumentStatus } from "@/app/generated/prisma/client";
 import { reservarCorrelativo } from "@/lib/document-serie";
 import { reindexarTrasResponder } from "@/lib/reindex-ecommerce";
 import { descontarAccesorios } from "@/lib/accesorios-venta";
+import { envioSchema, normalizarEnvio } from "@/lib/envio";
 import { MAX_RESULTADOS, esBusqueda, rangoDelDia, whereBusquedaVentas } from "@/lib/busqueda-ventas";
 
 // ─── GET: historial de ventas por fecha ──────────────────────────────────────
@@ -154,6 +155,8 @@ const VentaSchema = z.object({
     email: z.string().nullish(),
     customerId: z.string().nullish(),
   }).optional(),
+  /** Etiqueta del paquete, si la venta es para envío (casilla del carrito). Solo ADMIN. */
+  envio: envioSchema.optional(),
 });
 
 /**
@@ -195,6 +198,11 @@ export async function POST(req: NextRequest) {
   }
   if (sess.userId !== session.user.id) {
     return NextResponse.json({ error: "La sesión de caja no pertenece a este usuario" }, { status: 403 });
+  }
+
+  // Los envíos son del admin, como en el historial (`/api/ventas/[id]/envio`).
+  if (data.envio && session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: "Solo un administrador puede registrar envíos" }, { status: 403 });
   }
 
   // Solo ADMIN puede descontar del almacén
@@ -306,6 +314,8 @@ export async function POST(req: NextRequest) {
           montoYape:     data.paymentMethod === "MIXTO" ? (data.paymentSplit?.yape     || null) : null,
           location: stockSource,
           status: esAdelanto ? DocumentStatus.PARTIAL : (isNotaVenta ? DocumentStatus.ACCEPTED : DocumentStatus.DRAFT),
+          // La etiqueta va en su propia tabla: el comprobante no la lee.
+          ...(data.envio && { datosEnvio: { create: normalizarEnvio(data.envio) } }),
           items: {
             create: itemsData.map(({ item, product, unitPrice, lensPrice, lineTotal, description }) => {
               const lineIgv = calcularIGV(lineTotal);

@@ -3,11 +3,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { PosCartItem, PosCustomer } from "@/types";
+import type { BorradorEnvio } from "@/lib/envio";
 
 interface CartStore {
   items: PosCartItem[];
   customer: PosCustomer | null;
   discount: number; // porcentaje 0-100
+  /** Datos de la etiqueta si la venta es para envío; null si no. Solo ADMIN. */
+  envio: BorradorEnvio | null;
 
   // Actions
   addItem: (item: PosCartItem) => void;
@@ -16,6 +19,7 @@ interface CartStore {
   updatePrice: (cartKey: string, price: number) => void;
   setCustomer: (customer: PosCustomer | null) => void;
   setDiscount: (pct: number) => void;
+  setEnvio: (envio: BorradorEnvio | null) => void;
   clearCart: () => void;
 
   // Computed
@@ -31,6 +35,7 @@ export const useCartStore = create<CartStore>()(
       items: [],
       customer: null,
       discount: 0,
+      envio: null,
 
       addItem: (item) => {
         set((state) => {
@@ -77,7 +82,9 @@ export const useCartStore = create<CartStore>()(
 
       setDiscount: (pct) => set({ discount: Math.max(0, Math.min(100, pct)) }),
 
-      clearCart: () => set({ items: [], customer: null, discount: 0 }),
+      setEnvio: (envio) => set({ envio }),
+
+      clearCart: () => set({ items: [], customer: null, discount: 0, envio: null }),
 
       itemCount: () => get().items.reduce((s, i) => s + i.quantity, 0),
 

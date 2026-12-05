@@ -9,6 +9,7 @@ import type { PosCustomer, StockSource } from "@/types";
 import { ReceiptModal } from "./ReceiptModal";
 import { EnvioModal } from "@/components/envio/EnvioModal";
 import type { RepresentacionImpresa } from "@/lib/impresion/tipos";
+import { borradorAEnvio } from "@/lib/envio";
 
 interface PaymentModalProps {
   posSessionId: string;
@@ -56,6 +57,8 @@ export function PaymentModal({ posSessionId, cashierId, total, customer, discoun
   const [errorMsg, setErrorMsg] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const [showEnvio, setShowEnvio] = useState(false);
+  // La venta salió con etiqueta desde el carrito: el botón invita a imprimirla.
+  const [saleConEnvio, setSaleConEnvio] = useState(false);
   const [saleItems, setSaleItems] = useState<ReturnType<typeof useCartStore.getState>["items"]>([]);
   const [saleCustomer, setSaleCustomer] = useState<PosCustomer | null>(null);
   const [esAdelanto, setEsAdelanto] = useState(false);
@@ -80,6 +83,7 @@ export function PaymentModal({ posSessionId, cashierId, total, customer, discoun
 
   const items = useCartStore((s) => s.items);
   const clearCart = useCartStore((s) => s.clearCart);
+  const envio = useCartStore((s) => s.envio);
 
   const adelantoVal = parseFloat(adelantoAmount) || 0;
   const saldoPendiente = Math.max(0, total - adelantoVal);
@@ -142,6 +146,7 @@ export function PaymentModal({ posSessionId, cashierId, total, customer, discoun
           discount,
           docType,
           stockSource,
+          envio: envio ? borradorAEnvio(envio) : undefined,
           buyer: customer
             ? {
                 docType: customer.docType,
@@ -158,6 +163,7 @@ export function PaymentModal({ posSessionId, cashierId, total, customer, discoun
       if (!res.ok) throw new Error(json.error ?? "Error desconocido");
       setSaleItems([...items]);
       setSaleCustomer(customer);
+      setSaleConEnvio(envio !== null);
       setSaleResult({ ...json, cambio });
       setStep("success");
       clearCart();
@@ -542,7 +548,7 @@ export function PaymentModal({ posSessionId, cashierId, total, customer, discoun
                 </button>
                 {isAdmin && (
                   <button onClick={() => setShowEnvio(true)} className="flex items-center justify-center gap-1.5 bg-surface-light hover:bg-border rounded-xl py-2.5 text-[13px] text-ink transition-colors border border-border">
-                    <Tag size={14} /> Envío
+                    <Tag size={14} /> {saleConEnvio ? "Etiqueta" : "Envío"}
                   </button>
                 )}
                 <a
