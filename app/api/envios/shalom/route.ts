@@ -47,7 +47,9 @@ function celularParaShalom(celular: string): string {
  * anuladas no: ese paquete no sale.
  *
  * Sin `descargar` devuelve la vista previa (todas las filas, con lo que le
- * falta a cada una). Con `descargar=1` devuelve la plantilla de Shalom llena,
+ * falta a cada una). `excluir=id1,id2` deja fuera del Excel esos comprobantes
+ * (ya enviados, o rechazados por la web de Shalom) sin tocar sus datos de envío.
+ * Con `descargar=1` devuelve la plantilla de Shalom llena,
  * solo con las filas listas: una que Shalom rechazaría haría fallar la carga.
  */
 export async function GET(req: NextRequest) {
@@ -132,8 +134,9 @@ export async function GET(req: NextRequest) {
 
   if (params.get("descargar") !== "1") return NextResponse.json(filas);
 
+  const excluidos = new Set((params.get("excluir") ?? "").split(",").filter(Boolean));
   const listas: FilaShalom[] = filas
-    .filter((f) => f.problema === null)
+    .filter((f) => f.problema === null && !excluidos.has(f.documentId))
     .map((f) => ({
       documento: f.documento!,
       celular: f.celular,
