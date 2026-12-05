@@ -355,12 +355,15 @@ Portado de `adamantio-puntoventa`. Una venta puede llevar la etiqueta del paquet
 salen en el ticket ni en el PDF. `lib/envio.ts` es la única fuente de las reglas de forma y del
 texto de la etiqueta.
 
-- **Se crea después de cobrar**, no en el carrito: botón «Envío» al terminar la venta, el icono
-  de etiqueta del historial (`/ventas`) y «Etiqueta de envío» en Ventas web (`/pedidos`). Todos
-  abren `EnvioModal` → `GET/PUT /api/ventas/[id]/envio`. Guardar e imprimir es un paso: lo que
+- **En el carrito o después.** La casilla «Es para envío» del carrito (`EnvioCarrito`, como en
+  adamantio) abre los campos prellenados con el cliente; con ella marcada no se cobra sin los
+  datos completos y `POST /api/ventas` (campo `envio`, 403 si no es ADMIN) crea la fila junto con
+  el comprobante. También se agrega o corrige después: botón «Envío»/«Etiqueta» al terminar la
+  venta, el icono de etiqueta del historial (`/ventas`) y «Etiqueta de envío» en Ventas web
+  (`/pedidos`). Estos abren `EnvioModal` → `GET/PUT /api/ventas/[id]/envio`. Guardar e imprimir es un paso: lo que
   sale en papel es lo que queda guardado. **Sólo para ADMIN**: los botones no se muestran al cajero y
   las dos rutas (`/api/ventas/[id]/envio`, `/api/envios/shalom`) responden 403. No toca la venta, así que vale para un comprobante ya
-  aceptado por SUNAT; `POST /api/ventas` no sabe nada de envíos.
+  aceptado por SUNAT.
 - **Una venta web no trae fila**: el GET la propone desde su `Order` (`propuestaDeEnvio`) hasta
   que alguien la guarda. Olva va como dirección; la «agencia» Shalom del checkout es texto libre
   y casi nunca está en la lista, así que hay que elegirla.
