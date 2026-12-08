@@ -21,6 +21,13 @@ const MARCA = "Convertido de ";
 const RE_ORIGEN = new RegExp("^" + MARCA + String.raw`([A-Z0-9]+-\d+)(?:\.|$)`);
 
 /**
+ * El mismo patrón, para filtrar en SQL (`notes ~ PATRON_CONVERSION`): Postgres
+ * entiende esta sintaxis tal cual. Lo usan las estadísticas para no contar dos
+ * veces una venta convertida (la nota ya la contó).
+ */
+export const PATRON_CONVERSION = RE_ORIGEN.source;
+
+/**
  * Los `fullNumber` tienen ancho fijo (`formatCorrelativo` rellena a 8 dígitos),
  * así que ninguno es prefijo de otro y buscar por `startsWith` no confunde
  * NV001-00000025 con NV001-00000251.

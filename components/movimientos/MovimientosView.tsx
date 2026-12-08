@@ -91,6 +91,14 @@ export function MovimientosView() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [tipoFiltro, setTipoFiltro] = useState<TipoMovimientoStock | "">("");
+  // Buscar el producto movido (nombre o SKU). El servidor lo combina con fechas y tipo.
+  const [histQuery, setHistQuery] = useState("");
+  const [histQ, setHistQ] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setHistQ(histQuery.trim()), 300);
+    return () => clearTimeout(t);
+  }, [histQuery]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query), 300);
@@ -122,6 +130,7 @@ export function MovimientosView() {
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       if (tipoFiltro) params.set("tipo", tipoFiltro);
+      if (histQ) params.set("q", histQ);
       const res = await fetch(`/api/productos/movimientos?${params}`);
       const json = await res.json();
       setMovimientos(res.ok ? json.movimientos ?? [] : []);
@@ -130,7 +139,7 @@ export function MovimientosView() {
     } finally {
       setLoadingHist(false);
     }
-  }, [from, to, tipoFiltro]);
+  }, [from, to, tipoFiltro, histQ]);
 
   useEffect(() => {
     if (vista === "historial") fetchHistorial();
@@ -370,6 +379,24 @@ export function MovimientosView() {
             <>
               {/* Filtros del historial */}
               <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[220px]">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                  <input
+                    className="w-full bg-surface-light border border-border rounded-lg pl-9 pr-8 py-2 text-[13px] text-ink placeholder-ink-4 focus:outline-none focus:border-accent"
+                    placeholder="Buscar producto movido o SKU..."
+                    value={histQuery}
+                    onChange={(e) => setHistQuery(e.target.value)}
+                  />
+                  {histQuery && (
+                    <button
+                      onClick={() => setHistQuery("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-ink-4 hover:text-ink"
+                      aria-label="Limpiar búsqueda"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
                 <input
                   type="date"
                   value={from}
@@ -393,16 +420,16 @@ export function MovimientosView() {
                     <option key={t} value={t}>{MOVIMIENTO_LABEL[t]}</option>
                   ))}
                 </select>
-                {(from || to || tipoFiltro) && (
+                {(from || to || tipoFiltro || histQuery) && (
                   <button
-                    onClick={() => { setFrom(""); setTo(""); setTipoFiltro(""); }}
+                    onClick={() => { setFrom(""); setTo(""); setTipoFiltro(""); setHistQuery(""); }}
                     className="px-3 py-2 text-[12.5px] text-ink-3 hover:text-ink transition-colors"
                   >
                     Limpiar
                   </button>
                 )}
                 <span className="ml-auto text-[11.5px] font-mono text-ink-4">
-                  {movimientos.length} movimientos
+                  {movimientos.length} {movimientos.length === 1 ? "movimiento" : "movimientos"}
                 </span>
               </div>
 
@@ -412,7 +439,9 @@ export function MovimientosView() {
                 ) : movimientos.length === 0 ? (
                   <div className="p-10 text-center">
                     <History size={30} className="mx-auto text-ink-4 mb-2 opacity-50" />
-                    <p className="text-[13px] text-ink-3">No hay movimientos en el período.</p>
+                    <p className="text-[13px] text-ink-3">
+                      {histQ ? `Ningún movimiento de «${histQ}» en el período.` : "No hay movimientos en el período."}
+                    </p>
                   </div>
                 ) : (
                   movimientos.map((m) => (

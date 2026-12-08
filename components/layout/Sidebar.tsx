@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   ShoppingCart, Package, FileText, BarChart2,
-  Clock, Settings, LogOut, History, Timer, DollarSign, ArrowRightLeft, Eye, Boxes, Globe, Ban,
+  Clock, Settings, LogOut, History, Timer, DollarSign, ArrowRightLeft, Eye, Boxes, Globe, Ban, Lightbulb,
   Menu, X,
 } from "lucide-react";
 
@@ -24,6 +24,7 @@ const MAIN_NAV = [
   { href: "/comprobantes", label: "Comprobantes",        icon: FileText,        shortcut: "F3", roles: null },
   { href: "/convertir",    label: "Convertir NV",        icon: ArrowRightLeft,  shortcut: "F4", roles: null },
   { href: "/dashboard",    label: "Dashboard",           icon: BarChart2,       shortcut: "F5", roles: ["ADMIN"] },
+  { href: "/insights",     label: "Insights",            icon: Lightbulb,       shortcut: null, roles: ["ADMIN"] },
   { href: "/ventas",       label: "Historial de ventas", icon: History,         shortcut: "F6", roles: null },
   { href: "/pendientes",   label: "Pendientes",          icon: Timer,           shortcut: "F7", roles: null },
   { href: "/pedidos",      label: "Ventas web",          icon: Globe,           shortcut: null, roles: ["ADMIN"] },
