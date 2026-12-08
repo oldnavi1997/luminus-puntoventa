@@ -75,6 +75,11 @@ export async function GET(req: NextRequest) {
   const q = searchParams.get("q") ?? "";
   const categoryId = searchParams.get("category") ?? "";
   const stockFilter = searchParams.get("stockFilter") ?? "";
+  // Dónde mirar el stock para «agotado». La app filtra por pestaña (Tienda /
+  // Almacén); sin el parámetro, como en el inventario web, cuenta el total.
+  const ubicacion = searchParams.get("ubicacion");
+  const columnaAgotado =
+    ubicacion === "TIENDA" ? "stockTienda" : ubicacion === "ALMACEN" ? "stockAlmacen" : "stock";
   // "activos" por defecto: /pos y /movimientos no mandan el parámetro y no deben
   // ver nunca lo desactivado. "inactivos" es la papelera del inventario —
   // borrar un producto con ventas no lo borra, lo desactiva (ver DELETE), y sin
@@ -104,7 +109,8 @@ export async function GET(req: NextRequest) {
     }),
     // "low" no cabe en el `where`: el umbral es el del producto o el general.
     // Se filtra sobre las claves, más abajo.
-    ...(stockFilter === "out" && { stock: { equals: 0 } }),
+    // Lo que no lleva inventario (lunas, servicios) tiene stock 0 y nunca se agota.
+    ...(stockFilter === "out" && { [columnaAgotado]: { equals: 0 }, trackInventory: true }),
   };
 
   // El orden por defecto es por SKU descendente (ver lib/orden-productos.ts):
