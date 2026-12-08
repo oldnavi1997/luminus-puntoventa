@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { reindexarTrasResponder } from "@/lib/reindex-ecommerce";
-import type { TipoMovimientoStock } from "@/app/generated/prisma/client";
+import type { Prisma, TipoMovimientoStock } from "@/app/generated/prisma/client";
 import {
   esTipoMovimiento,
   esTipoMovimientoFiltro,
@@ -28,6 +28,8 @@ export async function GET(req: NextRequest) {
   const to = searchParams.get("to");
   const tipo = searchParams.get("tipo");
   const productId = searchParams.get("productId");
+  // Buscar por el producto movido (nombre o SKU). Respeta período y tipo.
+  const q = (searchParams.get("q") ?? "").trim();
 
   // El historial crece sin borde, así que siempre va acotado.
   const pedido = Number(searchParams.get("limit") ?? 100);
@@ -37,9 +39,21 @@ export async function GET(req: NextRequest) {
     tipo?: TipoMovimientoStock;
     productId?: string;
     createdAt?: { gte?: Date; lte?: Date };
+    product?: Prisma.ProductWhereInput;
   } = {};
   if (esTipoMovimientoFiltro(tipo)) where.tipo = tipo;
   if (productId) where.productId = productId;
+  if (q.length >= 2) {
+    // SKU sin ceros a la izquierda ("0632" -> "632"), mismo truco que /api/productos.
+    const qStripped = q.replace(/^0+/, "") || q;
+    where.product = {
+      OR: [
+        { name: { contains: q, mode: "insensitive" as const } },
+        { sku: { contains: q, mode: "insensitive" as const } },
+        ...(qStripped !== q ? [{ sku: { contains: qStripped, mode: "insensitive" as const } }] : []),
+      ],
+    };
+  }
   if (from || to) {
     // Las fechas llegan sueltas (YYYY-MM-DD) desde un input date y se
     // interpretan en Lima (-05:00), no en la zona del server: sin el offset
