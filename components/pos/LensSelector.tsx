@@ -6,10 +6,12 @@ import { useCartStore } from "@/stores/cartStore";
 import { LENS_TREE, type Level1Option, type SubType, type SubVariant } from "@/lib/lens-tree";
 import { calcularDesglose } from "@/lib/lens-calc";
 import { formatPEN } from "@/lib/utils";
-import type { ProductForPOS, PrescriptionData } from "@/types";
+import type { ProductForPOS, PrescriptionData, StockSource } from "@/types";
 
 interface LensSelectorProps {
   product: ProductForPOS;
+  /** Origen de la venta: el tope del carrito es el stock de ahí. */
+  stockSource?: StockSource;
   onClose: () => void;
 }
 
@@ -62,7 +64,7 @@ function isPrescriptionFilled(rx: PrescriptionData) {
   return rx.od.sphere !== "" || rx.oi.sphere !== "";
 }
 
-export function LensSelector({ product, onClose }: LensSelectorProps) {
+export function LensSelector({ product, stockSource = "TIENDA", onClose }: LensSelectorProps) {
   const addItem = useCartStore((s) => s.addItem);
   const [step, setStep] = useState<Step>("level1");
   const [lensType, setLensType] = useState<string | null>(null);
@@ -107,7 +109,9 @@ export function LensSelector({ product, onClose }: LensSelectorProps) {
       price: product.price,
       imageUrl: product.images[0],
       quantity: 1,
-      stock: product.stock,
+      stock: product.trackInventory
+        ? (stockSource === "ALMACEN" ? product.stockAlmacen : product.stockTienda)
+        : 999999,
       slug: product.slug,
       lensType: lt as "sin_medida" | "con_medida" | "solo_montura",
       lensSubType: st ?? undefined,

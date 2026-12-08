@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
       storePrice: p.storePrice != null ? Number(p.storePrice) : null,
       stockTienda: p.stockTienda,
       stockAlmacen: p.stockAlmacen,
-      stock: p.stock,
+      stock: Math.max(0, p.stockTienda) + Math.max(0, p.stockAlmacen),
       trackInventory: p.trackInventory,
       active: p.active,
       images: p.images,

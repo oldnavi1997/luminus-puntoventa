@@ -42,12 +42,16 @@ export function CartPanel({ posSessionId, cashierId, selectedProduct, onProductH
         price: selectedProduct.storePrice ?? selectedProduct.price,
         imageUrl: selectedProduct.images[0],
         quantity: 1,
-        stock: selectedProduct.trackInventory ? selectedProduct.stock : 999999,
+        // El tope es el stock del origen de la venta, no `stock` (total legacy
+        // que puede estar en 0 con unidades en tienda).
+        stock: selectedProduct.trackInventory
+          ? (stockSource === "ALMACEN" ? selectedProduct.stockAlmacen : selectedProduct.stockTienda)
+          : 999999,
         slug: selectedProduct.slug,
       });
     }
     onProductHandled();
-  }, [selectedProduct, onProductHandled]);
+  }, [selectedProduct, onProductHandled, stockSource]);
 
   const totalForIGV = total();
   const { baseImponible, igv } = calcularIGV(totalForIGV);
@@ -196,7 +200,7 @@ export function CartPanel({ posSessionId, cashierId, selectedProduct, onProductH
       </div>
 
       {lensProduct && (
-        <LensSelector product={lensProduct} onClose={() => setLensProduct(null)} />
+        <LensSelector product={lensProduct} stockSource={stockSource} onClose={() => setLensProduct(null)} />
       )}
 
       {showPayment && (

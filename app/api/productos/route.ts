@@ -75,6 +75,16 @@ export async function GET(req: NextRequest) {
   const q = searchParams.get("q") ?? "";
   const categoryId = searchParams.get("category") ?? "";
   const stockFilter = searchParams.get("stockFilter") ?? "";
+  // Dónde mirar el stock para «agotado». La app filtra por pestaña (Tienda /
+  // Almacén); sin el parámetro, como en el inventario web, cuenta el total.
+  const ubicacion = searchParams.get("ubicacion");
+  // Sin ubicación: agotado en las dos. No se mira `stock`, que puede estar
+  // desfasado (ver `stockTotal` en lib/stock-minimo.ts).
+  // `lte: 0` y no `0`: un accesorio vendido sin existencias queda en negativo.
+  const agotadoEn =
+    ubicacion === "TIENDA" ? { stockTienda: { lte: 0 } }
+    : ubicacion === "ALMACEN" ? { stockAlmacen: { lte: 0 } }
+    : { stockTienda: { lte: 0 }, stockAlmacen: { lte: 0 } };
   // "activos" por defecto: /pos y /movimientos no mandan el parámetro y no deben
   // ver nunca lo desactivado. "inactivos" es la papelera del inventario —
   // borrar un producto con ventas no lo borra, lo desactiva (ver DELETE), y sin
@@ -87,7 +97,9 @@ export async function GET(req: NextRequest) {
   // Para SKU: también buscar sin ceros al inicio (ej: "0632" → "632")
   const qStripped = q.replace(/^0+/, "") || q;
 
-  const where = {
+  // Búsqueda, categoría y estado: lo que define "estos productos". El filtro de
+  // stock va aparte para que el resumen cuente sobre el conjunto entero.
+  const whereBase = {
     ...(estado === "todos" ? {} : { active: estado !== "inactivos" }),
     ...(q && {
       OR: [
@@ -102,9 +114,13 @@ export async function GET(req: NextRequest) {
     ...(categoryId && {
       categories: { some: { id: categoryId } },
     }),
+  };
+  const where = {
+    ...whereBase,
     // "low" no cabe en el `where`: el umbral es el del producto o el general.
     // Se filtra sobre las claves, más abajo.
-    ...(stockFilter === "out" && { stock: { equals: 0 } }),
+    // Lo que no lleva inventario (lunas, servicios) tiene stock 0 y nunca se agota.
+    ...(stockFilter === "out" && { ...agotadoEn, trackInventory: true }),
   };
 
   // El orden por defecto es por SKU descendente (ver lib/orden-productos.ts):
@@ -157,6 +173,22 @@ export async function GET(req: NextRequest) {
   const products = idsPagina.map((id) => porId.get(id)!).filter(Boolean);
   const total = claves.length;
 
+  // `resumen=1` (la app): cuántos de estos productos requieren atención, sobre
+  // todo el conjunto y no sobre la página cargada. "Bajo" usa el stock total,
+  // igual que el filtro `low`; "agotados" el de la ubicación pedida.
+  let resumen: { productos: number; agotados: number; bajo: number } | undefined;
+  if (searchParams.get("resumen") === "1") {
+    const [productos, agotados, conStock] = await Promise.all([
+      prisma.product.count({ where: whereBase }),
+      prisma.product.count({ where: { ...whereBase, trackInventory: true, ...agotadoEn } }),
+      prisma.product.findMany({
+        where: { ...whereBase, trackInventory: true },
+        select: { stockTienda: true, stockAlmacen: true, stockMinimo: true },
+      }),
+    ]);
+    resumen = { productos, agotados, bajo: conStock.filter((c) => esStockBajo(c, stockMinimoGeneral)).length };
+  }
+
   return NextResponse.json({
     products: products.map((p) => ({
       ...p,
@@ -165,6 +197,7 @@ export async function GET(req: NextRequest) {
       requiresLensSelection: p.categories.some((c) => c.requiresLensSelection),
     })),
     total,
+    ...(resumen && { resumen }),
     pages: Math.ceil(total / limit),
     page,
     stockMinimoGeneral,
