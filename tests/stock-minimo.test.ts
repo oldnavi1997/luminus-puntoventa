@@ -1,24 +1,41 @@
 import { describe, it, expect } from "vitest";
-import { esStockBajo, parsearStockMinimo, umbralDe } from "@/lib/stock-minimo";
+import { esStockBajo, parsearStockMinimo, stockTotal, umbralDe } from "@/lib/stock-minimo";
 
 describe("esStockBajo", () => {
   it("usa el general cuando el producto no tiene mínimo propio", () => {
-    expect(esStockBajo({ stock: 5, stockMinimo: null }, 5)).toBe(true);
-    expect(esStockBajo({ stock: 6, stockMinimo: null }, 5)).toBe(false);
+    expect(esStockBajo({ stockTienda: 5, stockAlmacen: 0, stockMinimo: null }, 5)).toBe(true);
+    expect(esStockBajo({ stockTienda: 6, stockAlmacen: 0, stockMinimo: null }, 5)).toBe(false);
   });
 
   it("el mínimo del producto reemplaza al general, hacia arriba y hacia abajo", () => {
-    expect(esStockBajo({ stock: 8, stockMinimo: 10 }, 5)).toBe(true);
-    expect(esStockBajo({ stock: 3, stockMinimo: 2 }, 5)).toBe(false);
+    expect(esStockBajo({ stockTienda: 8, stockAlmacen: 0, stockMinimo: 10 }, 5)).toBe(true);
+    expect(esStockBajo({ stockTienda: 3, stockAlmacen: 0, stockMinimo: 2 }, 5)).toBe(false);
   });
 
   it("lo agotado no es stock bajo", () => {
-    expect(esStockBajo({ stock: 0, stockMinimo: null }, 5)).toBe(false);
+    expect(esStockBajo({ stockTienda: 0, stockAlmacen: 0, stockMinimo: null }, 5)).toBe(false);
   });
 
   it("un mínimo propio de 0 apaga el aviso para ese producto", () => {
     expect(umbralDe({ stockMinimo: 0 }, 5)).toBe(0);
-    expect(esStockBajo({ stock: 1, stockMinimo: 0 }, 5)).toBe(false);
+    expect(esStockBajo({ stockTienda: 1, stockAlmacen: 0, stockMinimo: 0 }, 5)).toBe(false);
+  });
+});
+
+describe("stockTotal", () => {
+  it("suma tienda y almacén", () => {
+    expect(stockTotal({ stockTienda: 1, stockAlmacen: 2 })).toBe(3);
+  });
+
+  it("no se fía de la columna `stock`: un producto con stock = 0 y unidades no está agotado", () => {
+    // Caso real (SKU 793): el admin del ecommerce no mantiene `stock`.
+    const desfasado = { stock: 0, stockTienda: 1, stockAlmacen: 2, stockMinimo: null };
+    expect(stockTotal(desfasado)).toBe(3);
+    expect(esStockBajo(desfasado, 5)).toBe(true);
+  });
+
+  it("un negativo (venta de accesorio sin stock) no resta del otro lado", () => {
+    expect(stockTotal({ stockTienda: -1, stockAlmacen: 2 })).toBe(2);
   });
 });
 

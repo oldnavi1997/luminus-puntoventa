@@ -14,14 +14,26 @@ export const STOCK_MINIMO_POR_DEFECTO = 5;
 /** Tope razonable para que un error de tipeo no marque todo como bajo. */
 export const STOCK_MINIMO_MAXIMO = 9999;
 
-export type ConStockMinimo = { stock: number; stockMinimo: number | null };
+export type ConStockMinimo = { stockTienda: number; stockAlmacen: number; stockMinimo: number | null };
+
+/**
+ * Unidades de un producto: tienda + almacén. **No leer `Product.stock`**: es un
+ * total legacy que el admin del ecommerce no mantiene (crea y edita productos
+ * sin tocarlo), así que en producción hay productos con unidades en tienda o
+ * almacén y `stock = 0`. El ecommerce ya calcula así su disponibilidad
+ * (`stockDisponible`); el POS sigue escribiendo la columna, pero no la lee.
+ */
+export function stockTotal(p: { stockTienda: number; stockAlmacen: number }): number {
+  return Math.max(0, p.stockTienda) + Math.max(0, p.stockAlmacen);
+}
 
 export function umbralDe(p: { stockMinimo: number | null }, general: number): number {
   return p.stockMinimo ?? general;
 }
 
 export function esStockBajo(p: ConStockMinimo, general: number): boolean {
-  return p.stock > 0 && p.stock <= umbralDe(p, general);
+  const total = stockTotal(p);
+  return total > 0 && total <= umbralDe(p, general);
 }
 
 /**

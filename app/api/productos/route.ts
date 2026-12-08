@@ -78,8 +78,13 @@ export async function GET(req: NextRequest) {
   // Dónde mirar el stock para «agotado». La app filtra por pestaña (Tienda /
   // Almacén); sin el parámetro, como en el inventario web, cuenta el total.
   const ubicacion = searchParams.get("ubicacion");
-  const columnaAgotado =
-    ubicacion === "TIENDA" ? "stockTienda" : ubicacion === "ALMACEN" ? "stockAlmacen" : "stock";
+  // Sin ubicación: agotado en las dos. No se mira `stock`, que puede estar
+  // desfasado (ver `stockTotal` en lib/stock-minimo.ts).
+  // `lte: 0` y no `0`: un accesorio vendido sin existencias queda en negativo.
+  const agotadoEn =
+    ubicacion === "TIENDA" ? { stockTienda: { lte: 0 } }
+    : ubicacion === "ALMACEN" ? { stockAlmacen: { lte: 0 } }
+    : { stockTienda: { lte: 0 }, stockAlmacen: { lte: 0 } };
   // "activos" por defecto: /pos y /movimientos no mandan el parámetro y no deben
   // ver nunca lo desactivado. "inactivos" es la papelera del inventario —
   // borrar un producto con ventas no lo borra, lo desactiva (ver DELETE), y sin
@@ -115,7 +120,7 @@ export async function GET(req: NextRequest) {
     // "low" no cabe en el `where`: el umbral es el del producto o el general.
     // Se filtra sobre las claves, más abajo.
     // Lo que no lleva inventario (lunas, servicios) tiene stock 0 y nunca se agota.
-    ...(stockFilter === "out" && { [columnaAgotado]: { equals: 0 }, trackInventory: true }),
+    ...(stockFilter === "out" && { ...agotadoEn, trackInventory: true }),
   };
 
   // El orden por defecto es por SKU descendente (ver lib/orden-productos.ts):
@@ -175,10 +180,10 @@ export async function GET(req: NextRequest) {
   if (searchParams.get("resumen") === "1") {
     const [productos, agotados, conStock] = await Promise.all([
       prisma.product.count({ where: whereBase }),
-      prisma.product.count({ where: { ...whereBase, trackInventory: true, [columnaAgotado]: 0 } }),
+      prisma.product.count({ where: { ...whereBase, trackInventory: true, ...agotadoEn } }),
       prisma.product.findMany({
-        where: { ...whereBase, trackInventory: true, stock: { gt: 0 } },
-        select: { stock: true, stockMinimo: true },
+        where: { ...whereBase, trackInventory: true },
+        select: { stockTienda: true, stockAlmacen: true, stockMinimo: true },
       }),
     ]);
     resumen = { productos, agotados, bajo: conStock.filter((c) => esStockBajo(c, stockMinimoGeneral)).length };

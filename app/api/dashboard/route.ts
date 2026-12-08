@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { esStockBajo } from "@/lib/stock-minimo";
+import { esStockBajo, stockTotal } from "@/lib/stock-minimo";
 import { leerStockMinimoGeneral } from "@/lib/stock-minimo-config";
 import {
   esFechaISO,
@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
     // El umbral es por producto (o el general), así que no cabe en el `where`:
     // se traen los que tienen stock y se filtran abajo.
     prisma.product.findMany({
-      where: { active: true, stock: { gt: 0 } },
+      where: { active: true, trackInventory: true, OR: [{ stockTienda: { gt: 0 } }, { stockAlmacen: { gt: 0 } }] },
       orderBy: { stock: "asc" },
       select: {
         id: true,
@@ -298,7 +298,7 @@ export async function GET(req: NextRequest) {
       id: p.id,
       name: p.name,
       sku: p.sku ?? null,
-      stock: p.stock,
+      stock: stockTotal(p),
       stockTienda: p.stockTienda,
       stockAlmacen: p.stockAlmacen,
       category: p.categories[0]?.name ?? "-",

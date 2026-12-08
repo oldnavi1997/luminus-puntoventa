@@ -61,6 +61,9 @@ export type EnRiesgo = {
   uds: number;
   dias: number;
 };
+/** Unidades en SQL: tienda + almacén, no la columna `stock` (ver `stockTotal`). */
+const STOCK = Prisma.sql`(greatest(p."stockTienda", 0) + greatest(p."stockAlmacen", 0))`;
+
 export type Dormido = { id: string; name: string; sku: string | null; image: string | null; stock: number };
 
 /** Filtro común de "qué es una venta" sobre el alias `s`. */
@@ -135,24 +138,24 @@ export async function getInsights(dias: number) {
       // Con menos de 2 unidades vendidas no hay ritmo que proyectar. Solo lo que
       // lleva inventario: una luna o un servicio no se agotan.
       prisma.$queryRaw<EnRiesgo[]>`
-        SELECT p.id, p.name, p.sku, p.images[1] AS image, p.stock, r.uds,
-               round(greatest(p.stock, 0) * ${VENTANA_RITMO}::numeric / r.uds)::int AS dias
+        SELECT p.id, p.name, p.sku, p.images[1] AS image, ${STOCK}::int AS stock, r.uds,
+               round(${STOCK} * ${VENTANA_RITMO}::numeric / r.uds)::int AS dias
         FROM "Product" p
         JOIN (SELECT i."productId", sum(i.quantity)::int AS uds
               FROM "SaleDocumentItem" i JOIN "SaleDocument" s ON s.id = i."documentId"
               WHERE ${esVenta()} AND s."createdAt" >= ${inicioRitmo} GROUP BY 1) r ON r."productId" = p.id
         WHERE p.active AND p."trackInventory" AND r.uds >= 2
-          AND greatest(p.stock, 0) * ${VENTANA_RITMO}::numeric / r.uds <= ${HORIZONTE_REPONER}
+          AND ${STOCK} * ${VENTANA_RITMO}::numeric / r.uds <= ${HORIZONTE_REPONER}
         ORDER BY dias, r.uds DESC LIMIT 10`,
       prisma.$queryRaw<Dormido[]>`
-        SELECT p.id, p.name, p.sku, p.images[1] AS image, p.stock FROM "Product" p
-        WHERE p.active AND p."trackInventory" AND p.stock > 0 AND NOT EXISTS (
+        SELECT p.id, p.name, p.sku, p.images[1] AS image, ${STOCK}::int AS stock FROM "Product" p
+        WHERE p.active AND p."trackInventory" AND ${STOCK} > 0 AND NOT EXISTS (
           SELECT 1 FROM "SaleDocumentItem" i JOIN "SaleDocument" s ON s.id = i."documentId"
           WHERE i."productId" = p.id AND ${esVenta()} AND s."createdAt" >= ${inicioRitmo})
-        ORDER BY p.stock DESC, p.name LIMIT 10`,
+        ORDER BY ${STOCK} DESC, p.name LIMIT 10`,
       prisma.$queryRaw<{ n: number; uds: number }[]>`
-        SELECT count(*)::int AS n, coalesce(sum(p.stock), 0)::int AS uds FROM "Product" p
-        WHERE p.active AND p."trackInventory" AND p.stock > 0 AND NOT EXISTS (
+        SELECT count(*)::int AS n, coalesce(sum(${STOCK}), 0)::int AS uds FROM "Product" p
+        WHERE p.active AND p."trackInventory" AND ${STOCK} > 0 AND NOT EXISTS (
           SELECT 1 FROM "SaleDocumentItem" i JOIN "SaleDocument" s ON s.id = i."documentId"
           WHERE i."productId" = p.id AND ${esVenta()} AND s."createdAt" >= ${inicioRitmo})`.then((r) => r[0]),
     ]);
