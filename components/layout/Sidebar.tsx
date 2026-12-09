@@ -7,7 +7,7 @@ import { signOut } from "next-auth/react";
 import {
   ShoppingCart, Package, FileText, BarChart2,
   Clock, Settings, LogOut, History, Timer, DollarSign, ArrowRightLeft, Eye, Boxes, Globe, Ban, Lightbulb,
-  Menu, X,
+  Menu, X, CalendarCheck,
 } from "lucide-react";
 
 interface SidebarUser {
@@ -34,6 +34,7 @@ const MAIN_NAV = [
 
 const ADMIN_NAV = [
   { href: "/caja",          label: "Control de Caja", icon: DollarSign, roles: ["ADMIN"] },
+  { href: "/planilla",      label: "Planilla",        icon: CalendarCheck, roles: ["ADMIN"] },
   { href: "/anulados",      label: "Anulados",        icon: Ban,        roles: ["ADMIN"] },
   { href: "/configuracion", label: "Configuración",   icon: Settings,   roles: ["ADMIN"] },
 ];
