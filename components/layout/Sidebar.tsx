@@ -185,10 +185,11 @@ export function Sidebar({ user, cartCount }: { user: SidebarUser; cartCount?: nu
         </div>
         <button
           onClick={() => signOut({ callbackUrl: "/login" })}
-          className="text-ink-4 hover:text-danger transition-colors p-1"
+          className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] font-medium text-ink-3 hover:text-danger hover:border-danger/40 hover:bg-danger/10 transition-colors"
           title="Cerrar sesión"
         >
           <LogOut size={13} />
+          Salir
         </button>
       </div>
     </aside>
