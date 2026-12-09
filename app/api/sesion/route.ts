@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { calcularEfectivoDisponible } from "@/lib/cash-flow";
 
 const AperturaSchema = z.object({
   openingBalance: z.number().min(0).default(0),
@@ -17,7 +18,25 @@ export async function GET() {
     where: { userId: session.user.id, status: "OPEN" },
   });
 
-  return NextResponse.json({ session: activeSession });
+  if (activeSession) return NextResponse.json({ session: activeSession });
+
+  // Sin sesión abierta se devuelve el monto sugerido para abrirla, con la misma
+  // regla que la página /sesion de la web: el fondo que dejó el último retiro
+  // si el admin lo fijó, si no el efectivo que hay en la caja de tienda.
+  const config = await prisma.cajaConfig.findUnique({ where: { id: "tienda" } });
+  let suggestedBalance: number;
+  if (config?.nextOpeningOverride != null) {
+    suggestedBalance = Number(config.nextOpeningOverride);
+  } else {
+    const { efectivoDisponible } = await calcularEfectivoDisponible({
+      location: "TIENDA",
+      retiroAt: config?.lastRetiroAt ?? null,
+      fondoAnterior: Number(config?.lastRetiroFondo ?? 0),
+    });
+    suggestedBalance = efectivoDisponible;
+  }
+
+  return NextResponse.json({ session: null, suggestedBalance });
 }
 
 export async function POST(req: NextRequest) {
