@@ -80,6 +80,11 @@ model User {
   movimientosStock StockMovimiento[]
   pushTokens     PushToken[]
   enviosSunat    SunatEnvio[]   @relation("SunatEnvioEmisor")
+  empleadoConfig    EmpleadoConfig?
+  ajustesAsistencia AsistenciaAjuste[] @relation("AsistenciaAjusteUsuario")
+  ajustesHechos     AsistenciaAjuste[] @relation("AsistenciaAjusteAutor")
+  pagosPlanilla     PagoPlanilla[]     @relation("PagoPlanillaUsuario")
+  pagosHechos       PagoPlanilla[]     @relation("PagoPlanillaAutor")
 }
 
 model Category {
@@ -702,4 +707,90 @@ model PedidoCompartido {
   createdById String?
   expiresAt   DateTime
   createdAt   DateTime @default(now())
+}
+
+// ─── Planilla de cajeros (solo POS) ─────────────────────────────────────────
+// La asistencia no se guarda: sale de las sesiones de caja (abrir = entrada,
+// cerrar = salida). Aquí viven solo el contrato de cada cajero, lo que el admin
+// corrige a mano y los pagos ya hechos. El cálculo está en lib/planilla.ts del POS.
+
+enum TipoPagoCajero {
+  /// Sueldo fijo por quincena, menos faltas y tardanzas.
+  FIJO
+  /// Tarifa por hora por las horas con la caja abierta.
+  POR_HORA
+  /// Sueldo fijo más un porcentaje de lo vendido en la quincena.
+  FIJO_COMISION
+}
+
+enum TipoAjusteAsistencia {
+  FALTA
+  TARDANZA
+  /// Justifica el día: anula la falta o la tardanza que se calculó sola.
+  PRESENTE
+}
+
+/// Contrato de un cajero. Sin fila, el cajero no entra en la planilla.
+model EmpleadoConfig {
+  userId            String         @id
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activo            Boolean        @default(true)
+  tipoPago          TipoPagoCajero @default(FIJO)
+  sueldoQuincenal   Decimal?       @db.Decimal(10, 2)
+  tarifaHora        Decimal?       @db.Decimal(10, 2)
+  /// Porcentaje (5 = 5 %) sobre lo vendido; solo con FIJO_COMISION.
+  comisionPct       Decimal?       @db.Decimal(5, 2)
+  /// Hora de entrada en Lima, "HH:mm". Abrir caja después de esto + tolerancia es tardanza.
+  horaEntrada       String         @default("09:00")
+  toleranciaMin     Int            @default(10)
+  /// Días que trabaja: 0 = domingo … 6 = sábado. Un día laborable sin caja es falta.
+  diasLaborables    Int[]          @default([1, 2, 3, 4, 5, 6])
+  /// Lo que se descuenta por cada tardanza (FIJO y FIJO_COMISION). La falta descuenta el día.
+  descuentoTardanza Decimal        @default(0) @db.Decimal(10, 2)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@map("empleado_config")
+}
+
+/// Corrección del admin sobre un día. Manda sobre lo que dicen las sesiones de caja.
+model AsistenciaAjuste {
+  id          String               @id @default(cuid())
+  userId      String
+  user        User                 @relation("AsistenciaAjusteUsuario", fields: [userId], references: [id], onDelete: Cascade)
+  /// Día en Lima.
+  fecha       DateTime             @db.Date
+  tipo        TipoAjusteAsistencia
+  /// Horas trabajadas fijadas a mano. Manda sobre las de las sesiones: sirve
+  /// cuando la caja se cerró al día siguiente o la cerró un retiro antes de irse.
+  horas       Decimal?             @db.Decimal(4, 2)
+  nota        String?
+  creadoPorId String
+  creadoPor   User                 @relation("AsistenciaAjusteAutor", fields: [creadoPorId], references: [id])
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@unique([userId, fecha])
+  @@map("asistencia_ajustes")
+}
+
+/// Pago de una quincena ya hecho. Congela el cálculo: lo que pase después en la
+/// asistencia o el contrato no cambia lo que se pagó.
+model PagoPlanilla {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation("PagoPlanillaUsuario", fields: [userId], references: [id])
+  /// Primer y último día de la quincena (1–15 o 16–fin de mes).
+  desde       DateTime @db.Date
+  hasta       DateTime @db.Date
+  monto       Decimal  @db.Decimal(10, 2)
+  /// Copia del cálculo al momento de pagar (días, horas, descuentos, comisión).
+  detalle     Json
+  nota        String?
+  pagadoPorId String
+  pagadoPor   User     @relation("PagoPlanillaAutor", fields: [pagadoPorId], references: [id])
+  pagadoAt    DateTime @default(now())
+
+  @@unique([userId, desde])
+  @@map("pagos_planilla")
 }
