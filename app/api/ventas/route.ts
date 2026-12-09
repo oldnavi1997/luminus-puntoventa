@@ -8,7 +8,7 @@ import { enqueueDocument } from "@/lib/queue";
 import { emitirComprobante } from "@/lib/sunat/emitir";
 import { cargarRepresentacion } from "@/lib/impresion/cargar";
 import { getLensLabel } from "@/lib/lens-tree";
-import { DocumentType, DocumentStatus } from "@/app/generated/prisma/client";
+import { DocumentType, DocumentStatus, Role } from "@/app/generated/prisma/client";
 import { reservarCorrelativo } from "@/lib/document-serie";
 import { reindexarTrasResponder } from "@/lib/reindex-ecommerce";
 import { descontarAccesorios } from "@/lib/accesorios-venta";
@@ -29,18 +29,29 @@ export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
   const buscando = esBusqueda(q);
 
-  const where = buscando
+  const base = buscando
     ? whereBusquedaVentas(q)
     : allHistory
       ? {}
       : { createdAt: rangoDelDia(date) };
+
+  // Quién vendió: las ventas de los cajeros (el efectivo de tienda) o las del
+  // admin (sobre todo Yape y web). Va en el `where`, así las estadísticas de
+  // arriba cuadran con la lista filtrada.
+  const vendedor = req.nextUrl.searchParams.get("vendedor");
+  const where =
+    vendedor === "admin"
+      ? { AND: [base, { cashier: { role: Role.ADMIN } }] }
+      : vendedor === "cajeros"
+        ? { AND: [base, { cashier: { role: { not: Role.ADMIN } } }] }
+        : base;
 
   const docs = await prisma.saleDocument.findMany({
     where,
     orderBy: { createdAt: "desc" },
     ...(buscando ? { take: MAX_RESULTADOS } : {}),
     include: {
-      cashier: { select: { name: true } },
+      cashier: { select: { name: true, role: true } },
       saldoCobradoPor: { select: { name: true } },
       order: { select: { documentNumber: true, shippingName: true, shippingCourier: true } },
       datosEnvio: { select: { courier: true } },
@@ -86,7 +97,7 @@ export async function GET(req: NextRequest) {
     notes: d.notes ?? null,
     prescription: d.prescription ?? null,
     createdAt: d.createdAt.toISOString(),
-    cashier: { name: d.cashier.name },
+    cashier: { name: d.cashier.name, role: d.cashier.role },
     saldoCobradoPor:    d.saldoCobradoPor ? { name: d.saldoCobradoPor.name } : null,
     saldoCobradoEn:     d.saldoCobradoEn ? d.saldoCobradoEn.toISOString() : null,
     saldoPaymentMethod: d.saldoPaymentMethod ?? null,
