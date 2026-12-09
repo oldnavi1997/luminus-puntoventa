@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SIN_CATEGORIA, leerCategorias, rama } from "@/lib/categorias";
 import { reindexarTrasResponder } from "@/lib/reindex-ecommerce";
 import { compararProductos, comparadorDe, esCampoOrden } from "@/lib/orden-productos";
 import { esStockBajo } from "@/lib/stock-minimo";
@@ -111,9 +112,11 @@ export async function GET(req: NextRequest) {
           : []),
       ],
     }),
-    ...(categoryId && {
-      categories: { some: { id: categoryId } },
-    }),
+    // Una categoría incluye su rama entera (ver lib/categorias.ts); `sin` trae
+    // los productos sin ninguna.
+    ...(categoryId === SIN_CATEGORIA
+      ? { categories: { none: {} } }
+      : categoryId && { categories: { some: { id: { in: rama(categoryId, await leerCategorias()) } } } }),
   };
   const where = {
     ...whereBase,
