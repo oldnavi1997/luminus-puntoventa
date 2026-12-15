@@ -323,10 +323,19 @@ What earns its keep here, in rough order of how expensive it would be to redisco
 - **The QR is always rasterised on the server**, both for the PDF (`qrPngBuffer`) and for the
   ticket (`qrDataUrl`, shipped inside the JSON). No QR library in the browser bundle, no two
   implementations that can drift, and the same bytes on thermal paper and in the PDF.
-- **`@page` must declare `size: 72mm auto`.** Without `size` the browser lays the ticket out
-  as A4. And `app/globals.css` sets `html, body { height:100%; overflow:hidden }`, which
-  react-to-print copies into its iframe and which would clip any ticket taller than the
-  viewport — hence the `!important` in the ticket’s `pageStyle`.
+- **The thermal page is declared per print, to the size of what is printed**
+  (`lib/impresion/pagina-termica.ts`, used by the ticket and the shipping label). Its
+  `imprimirAjustado` replaces react-to-print's `print`: it measures the body inside the
+  print iframe and adds `@page { size: 80mm <alto>mm }`, so neither needs the paper size
+  picked in Chrome's dialog. The page is the 80 mm roll with the 72 mm content centred
+  (`margin: 0 auto`); a 72 mm page was pushed against the left edge of the roll. `size`
+  only takes lengths or keywords: the old `72mm auto` was invalid and Chrome dropped the
+  rule silently, which is why the dialog always decided. Measure with
+  `getBoundingClientRect`, not `scrollHeight` (quirks mode returns the viewport). The
+  height never drops below the 80 mm width: a page wider than tall is landscape to Chrome,
+  which rotates it 90° on the roll (the shipping label came out sideways). And
+  `app/globals.css` sets `html, body { height:100%; overflow:hidden }`, which
+  react-to-print copies into its iframe — hence the `!important` in the base style.
 - **pdfkit adds a page when you write below the bottom margin.** That is where the page
   number goes, so a two-page factura came out with four. Lower `doc.page.margins.bottom`
   while writing the footer. Smoke tests do not catch this: the PDF generates fine, you have
