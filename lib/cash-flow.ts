@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { naceDeConversion, prefijoDeConversion } from "@/lib/conversion";
 
 export interface CashFlowResult {
   efectivoVentas: number;
@@ -18,6 +19,8 @@ export interface CashFlowResult {
  *  - Cualquier venta con saldo cobrado en MIXTO después del retiro: suma `saldoMontoEfectivo`.
  *  - Venta MIXTO no anulada, creada después del retiro: suma `montoEfectivo`.
  *  - Excluye estados VOIDED y VOID_PENDING.
+ *  - Excluye los comprobantes convertidos de una nota de venta: el efectivo entró
+ *    una sola vez y ya lo cuenta la nota.
  */
 export async function calcularEfectivoDisponible(opts: {
   location: "TIENDA" | "ALMACEN";
@@ -25,7 +28,17 @@ export async function calcularEfectivoDisponible(opts: {
   fondoAnterior: number;
 }): Promise<CashFlowResult> {
   const { location, retiroAt, fondoAnterior } = opts;
-  const since = retiroAt ? { createdAt: { gt: retiroAt } } : {};
+  const desdeRetiro = retiroAt ? { createdAt: { gt: retiroAt } } : {};
+
+  // Se excluyen por id y no con un `NOT startsWith`: en SQL eso descartaría también
+  // las ventas sin notas (NULL), y el prefijo solo no distingue una nota escrita a
+  // mano que empiece igual.
+  const candidatos = await prisma.saleDocument.findMany({
+    where: { location, notes: { startsWith: prefijoDeConversion("") }, ...desdeRetiro },
+    select: { id: true, notes: true },
+  });
+  const convertidos = candidatos.filter((d) => naceDeConversion(d.notes)).map((d) => d.id);
+  const since = { ...desdeRetiro, id: { notIn: convertidos } };
 
   const [
     ventasEfectivoSinAdelanto,
