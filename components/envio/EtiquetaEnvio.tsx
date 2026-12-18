@@ -2,35 +2,19 @@
 
 import { forwardRef } from "react";
 import { filasEtiqueta, type DatosEnvio } from "@/lib/envio";
+import { ANCHO_UTIL_MM } from "@/lib/impresion/pagina-termica";
 
 /**
  * Etiqueta del paquete, en el mismo rollo térmico que el ticket.
  *
  * 72 mm de ancho útil, como `Receipt`: la impresora no pinta los 80 del rollo.
  * El alto es automático, así que un nombre o una dirección largos envuelven en
- * vez de cortarse.
+ * vez de cortarse, y la página se declara a esa medida al imprimir
+ * (`lib/impresion/pagina-termica.ts`).
  *
  * Solo lleva los datos del destinatario: nada de precios, productos ni receta,
  * que el paquete viaja a la vista de todos.
  */
-
-const ANCHO_MM = 72;
-
-/**
- * Los `!important` por lo mismo que en el ticket: `app/globals.css` fija
- * `html, body { height:100%; overflow:hidden }` y react-to-print lo copia al
- * iframe, lo que recortaría una etiqueta más alta que el viewport.
- */
-export const ESTILO_PAGINA_ETIQUETA = `
-  @page { size: ${ANCHO_MM}mm auto; margin: 0; }
-  html, body {
-    width: ${ANCHO_MM}mm;
-    margin: 0;
-    padding: 0;
-    height: auto !important;
-    overflow: visible !important;
-  }
-`;
 
 export const EtiquetaEnvio = forwardRef<HTMLDivElement, { datos: DatosEnvio }>(
   function EtiquetaEnvio({ datos }, ref) {
@@ -38,7 +22,8 @@ export const EtiquetaEnvio = forwardRef<HTMLDivElement, { datos: DatosEnvio }>(
       <div
         ref={ref}
         style={{
-          width: `${ANCHO_MM}mm`,
+          width: `${ANCHO_UTIL_MM}mm`,
+          margin: "0 auto",
           padding: "3mm",
           boxSizing: "border-box",
           fontFamily: "Arial, Helvetica, sans-serif",

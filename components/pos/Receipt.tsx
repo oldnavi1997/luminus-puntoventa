@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { useReactToPrint } from "react-to-print";
 import { Printer, X } from "lucide-react";
 import type { RepresentacionImpresa } from "@/lib/impresion/tipos";
+import { ANCHO_UTIL_MM, ESTILO_PAGINA_TERMICA, imprimirAjustado } from "@/lib/impresion/pagina-termica";
 
 /**
  * El ticket de 80 mm.
@@ -18,27 +19,8 @@ import type { RepresentacionImpresa } from "@/lib/impresion/tipos";
  * que llegue todo, y unos estilos en línea no dependen de eso.
  */
 
-/** Las térmicas de 80 mm imprimen 72 mm útiles (576 dots). */
-const ANCHO_MM = 72;
 /** Ese mismo ancho en píxeles a 96 dpi, para la vista previa en pantalla. */
-const ANCHO_PREVIEW_PX = Math.round((ANCHO_MM / 25.4) * 96);
-
-/**
- * Sin `size` el navegador maqueta A4 y el ticket sale a escala equivocada o
- * paginado. Y `app/globals.css` fija `html, body { height:100%; overflow:hidden }`,
- * que react-to-print copia al iframe y recortaría un ticket más alto que el
- * viewport: de ahí los `!important`, que son deliberados.
- */
-const ESTILO_PAGINA = `
-  @page { size: ${ANCHO_MM}mm auto; margin: 0; }
-  html, body {
-    width: ${ANCHO_MM}mm;
-    margin: 0;
-    padding: 0;
-    height: auto !important;
-    overflow: visible !important;
-  }
-`;
+const ANCHO_PREVIEW_PX = Math.round((ANCHO_UTIL_MM / 25.4) * 96);
 
 const soles = (n: number) => `S/ ${n.toFixed(2)}`;
 
@@ -59,7 +41,9 @@ export function Receipt({ rep, onClose }: { rep: RepresentacionImpresa; onClose:
 
   const handlePrint = useReactToPrint({
     contentRef: printRef,
-    pageStyle: ESTILO_PAGINA,
+    pageStyle: ESTILO_PAGINA_TERMICA,
+    // La página se declara a la medida del ticket: ver `pagina-termica.ts`.
+    print: imprimirAjustado,
     // El QR es un data-URL ya pintado en la vista previa, así que normalmente
     // está decodificado. Esto cubre el caso en que no lo esté: un QR sin
     // decodificar sale como un recuadro en blanco en el papel.
@@ -80,7 +64,7 @@ export function Receipt({ rep, onClose }: { rep: RepresentacionImpresa; onClose:
         </div>
 
         <div className="p-4 overflow-y-auto max-h-[65vh]">
-          {/* Ancho fijo sólo en pantalla; al imprimir manda el @page. */}
+          {/* Ancho fijo sólo en pantalla; al imprimir el body mide el papel. */}
           <div style={{ width: `${ANCHO_PREVIEW_PX}px`, margin: "0 auto" }}>
             <div
               ref={printRef}
@@ -90,7 +74,10 @@ export function Receipt({ rep, onClose }: { rep: RepresentacionImpresa; onClose:
                 color: "#000",
                 background: "#fff",
                 padding: "6px 8px",
-                width: "100%",
+                // En mm, no en %: en el iframe de impresión el body mide el
+                // papel entero (80 mm) y el ticket se centra dentro.
+                width: `${ANCHO_UTIL_MM}mm`,
+                margin: "0 auto",
                 boxSizing: "border-box",
               }}
             >
@@ -170,9 +157,9 @@ export function Receipt({ rep, onClose }: { rep: RepresentacionImpresa; onClose:
               >
                 <span style={{ width: "34px", flexShrink: 0 }}>COD.</span>
                 <span style={{ flex: 1 }}>PRODUCTO</span>
-                <span style={{ width: "20px", textAlign: "right", flexShrink: 0 }}>CANT</span>
+                <span style={{ width: "28px", textAlign: "right", flexShrink: 0 }}>CANT</span>
                 <span style={{ width: "38px", textAlign: "right", flexShrink: 0 }}>P.UNIT</span>
-                <span style={{ width: "42px", textAlign: "right", flexShrink: 0 }}>IMPORTE</span>
+                <span style={{ width: "48px", textAlign: "right", flexShrink: 0 }}>IMPORTE</span>
               </div>
 
               {rep.items.map((item) => (
@@ -182,11 +169,11 @@ export function Receipt({ rep, onClose }: { rep: RepresentacionImpresa; onClose:
                 >
                   <span style={{ width: "34px", flexShrink: 0, overflow: "hidden" }}>{item.codigo ?? ""}</span>
                   <span style={{ flex: 1, wordBreak: "break-word" }}>{item.descripcion}</span>
-                  <span style={{ width: "20px", textAlign: "right", flexShrink: 0 }}>{item.cantidad}</span>
+                  <span style={{ width: "28px", textAlign: "right", flexShrink: 0 }}>{item.cantidad}</span>
                   <span style={{ width: "38px", textAlign: "right", flexShrink: 0 }}>
                     {item.precioUnitario.toFixed(2)}
                   </span>
-                  <span style={{ width: "42px", textAlign: "right", flexShrink: 0 }}>
+                  <span style={{ width: "48px", textAlign: "right", flexShrink: 0 }}>
                     {item.importe.toFixed(2)}
                   </span>
                 </div>

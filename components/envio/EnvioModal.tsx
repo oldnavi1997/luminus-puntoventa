@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { Tag, X } from "lucide-react";
 import { EnvioCampos } from "./EnvioCampos";
-import { EtiquetaEnvio, ESTILO_PAGINA_ETIQUETA } from "./EtiquetaEnvio";
+import { EtiquetaEnvio } from "./EtiquetaEnvio";
+import { ESTILO_PAGINA_TERMICA, imprimirAjustado } from "@/lib/impresion/pagina-termica";
 import {
   BORRADOR_VACIO,
   borradorAEnvio,
@@ -46,7 +47,8 @@ export function EnvioModal({
 
   const imprimirEtiqueta = useReactToPrint({
     contentRef: etiquetaRef,
-    pageStyle: ESTILO_PAGINA_ETIQUETA,
+    pageStyle: ESTILO_PAGINA_TERMICA,
+    print: imprimirAjustado,
   });
 
   useEffect(() => {
